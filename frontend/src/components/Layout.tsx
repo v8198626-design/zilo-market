@@ -21,9 +21,9 @@ export function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="app-shell">
       <header className="site-header">
-        <Link className="brand" to="/" aria-label="CarDekho home">
+        <Link className="brand" to="/" aria-label="Wheelo home">
           <span className="brand-mark"><CarFront size={22} /></span>
-          <span>CarDekho</span>
+          <span>Wheelo</span>
         </Link>
         <button className="menu-button" type="button" aria-label="Toggle navigation" onClick={() => setOpen(!open)}>
           {open ? <X /> : <Menu />}
@@ -55,10 +55,10 @@ export function Layout({ children }: { children: ReactNode }) {
       <main>{children}</main>
       <footer className="site-footer">
         <div>
-          <div className="brand footer-brand"><span className="brand-mark"><CarFront size={20} /></span><span>CarDekho</span></div>
+          <div className="brand footer-brand"><span className="brand-mark"><CarFront size={20} /></span><span>Wheelo</span></div>
           <p>Discover new and used cars with confidence.</p>
         </div>
-        <p>© 2026 CarDekho Marketplace</p>
+        <p>© 2026 Wheelo Marketplace</p>
       </footer>
     </div>
   );

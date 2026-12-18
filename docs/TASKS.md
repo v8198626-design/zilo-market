@@ -1,4 +1,4 @@
-# Complete CarDekho Marketplace Build
+# Complete Wheelo Marketplace Build
 
 ## Phase 1 - Authentication and Foundation
 - [x] React + Vite + TypeScript frontend workspace.

@@ -14,7 +14,7 @@ export type AuthResponse = {
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8081';
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = localStorage.getItem('cardekho_token');
+  const token = localStorage.getItem('wheelo_token');
   const headers = new Headers(options.headers);
   headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
@@ -23,8 +23,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const body = await response.json().catch(() => ({ message: 'The server returned an unreadable response.' }));
   if (!response.ok) {
     if (response.status === 401) {
-      localStorage.removeItem('cardekho_token');
-      localStorage.removeItem('cardekho_user');
+      localStorage.removeItem('wheelo_token');
+      localStorage.removeItem('wheelo_user');
     }
     throw new Error(body.message ?? 'Request failed');
   }
