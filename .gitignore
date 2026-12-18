@@ -1,0 +1,7 @@
+**/node_modules/
+**/target/
+**/dist/
+*.zip
+.env
+.env.*
+*.log
