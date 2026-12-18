@@ -9,7 +9,7 @@
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.cardekho</groupId>
-	<artifactId>cardekho-marketplace</artifactId>
+	<artifactId>Wheelo-marketplace</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<name>CardekhoMarketplace</name>
 	<description>CarDekho-style car marketplace</description>
