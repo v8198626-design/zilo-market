@@ -48,6 +48,16 @@ npm run dev
 
 Open `http://localhost:5173`.
 
+## Initialize a local MySQL database
+
+Run the initialization script as a MySQL administrator:
+
+```powershell
+& "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -uroot -p < scripts\mysql-init.sql
+```
+
+The script creates the `wheelo` database and `wheelo` application user if they do not exist. Spring Boot then applies all Flyway migrations automatically on startup.
+
 ## Demo accounts
 
 All demo accounts use password `Password123!`.

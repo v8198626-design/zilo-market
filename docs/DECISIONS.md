@@ -12,3 +12,4 @@
 - **All-phase scope:** This build includes MVP Phases 1-5, V1 Phases 6-7, and V2 Phase 8. V2 external integrations use provider interfaces and local stand-ins when credentials are unavailable.
 - **Seed catalog:** Brand, model, variant, city, used-car, plan, and integration seed records are original application data, not scraped listings.
 - **Images:** No external image assets are bundled. Every image slot uses an explicit "Image coming soon" state.
+- **Catalog seed:** The real 269-model catalog imports only allowed classification and price fields. Data status, verification metadata, price dates, source URLs, price status, and prior list prices are excluded.
