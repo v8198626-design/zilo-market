@@ -1,9 +1,0 @@
-package com.cardekho.repository;
-import com.cardekho.entity.Variant;
-import org.springframework.data.jpa.repository.JpaRepository;
-import java.util.List;
-import java.util.Optional;
-public interface VariantRepository extends JpaRepository<Variant,Long> {
-    Optional<Variant> findBySlug(String slug);
-    List<Variant> findByModelId(Long modelId);
-}

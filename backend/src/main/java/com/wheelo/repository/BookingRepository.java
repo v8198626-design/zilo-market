@@ -1,0 +1,7 @@
+package com.wheelo.repository;
+import com.wheelo.entity.Booking;
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.List;
+public interface BookingRepository extends JpaRepository<Booking,Long> {
+ List<Booking> findByDealerId(Long dealerId);
+}

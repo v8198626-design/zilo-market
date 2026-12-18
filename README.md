@@ -1,4 +1,4 @@
-# CarDekho Marketplace
+# Wheelo Marketplace
 
 MVP Phase 1 provides JWT authentication, role-based access, and responsive React pages for users and dealers.
 
@@ -15,9 +15,9 @@ Backend:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `DB_URL` | `jdbc:mysql://localhost:3306/cardekho?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC` | MySQL JDBC URL |
-| `DB_USERNAME` | `cardekho` | Database user |
-| `DB_PASSWORD` | `cardekho` | Database password |
+| `DB_URL` | `jdbc:mysql://localhost:3306/wheelo?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC` | MySQL JDBC URL |
+| `DB_USERNAME` | `wheelo` | Database user |
+| `DB_PASSWORD` | `wheelo` | Database password |
 | `JWT_SECRET` | Development key | JWT signing secret; replace in production |
 | `JWT_EXPIRATION_MS` | `86400000` | Access-token lifetime |
 | `CORS_ALLOWED_ORIGIN` | `http://localhost:5173` | Allowed frontend origin |
@@ -52,9 +52,9 @@ Open `http://localhost:5173`.
 
 All demo accounts use password `Password123!`.
 
-- User: `user@cardekho.local`
-- Dealer: `dealer@cardekho.local`
-- Admin: `admin@cardekho.local`
+- User: `user@wheelo.local`
+- Dealer: `dealer@wheelo.local`
+- Admin: `admin@wheelo.local`
 
 ## Backend tests
 
