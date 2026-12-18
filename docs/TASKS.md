@@ -26,6 +26,9 @@
 - [x] Implement brand, budget, fuel, transmission, and city filters.
 - [x] Implement server-side pagination and sorting.
 - [x] Implement catalog API tests and frontend catalog tests.
+- [x] Replace synthetic catalog seed with 36 real manufacturer brands.
+- [x] Import 269 real model records with category, body type, electric status, indicative start price, approximation, and price note fields.
+- [x] Exclude data status, verified start price, price date, source URL, price status, and prior list price fields from the catalog database.
 
 ## Phase 3 - Used Cars and Search
 - [x] Create Flyway tables `used_cars` and `used_car_images`.

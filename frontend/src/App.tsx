@@ -277,9 +277,12 @@ function NewCarsPage() {
     {loading?<LoadingState text="Loading models..."/>:error?<ErrorState message={error} onRetry={()=>load()} />:models.length===0?<EmptyState title="No models found" text="Change the filters and search again."/>:
       <div className="car-grid">{models.map(model=>{
         const name=String(model.name??'Car model');const slug=String(model.slug??'');const brand=model.brand as {name:string}|undefined;
+        const indicative=Number(model.indicativeStartPrice);
+        const priceText=Number.isFinite(indicative)&&indicative>0?`Starts at ₹${indicative.toLocaleString('en-IN')}${model.priceIsApprox?' (approx.)':''}`:'Price availability dependent';
+        const category=String(model.category??model.bodyType??'Passenger car');
         return <article className="car-card" key={String(model.id)}>
           <div className="card-image"><Car size={48}/><span>Image coming soon</span></div>
-          <div className="card-body"><span>{brand?.name??'Original brand'}</span><h2>{name}</h2><p>{String(model.bodyType??'Passenger car')} · {String(model.launchYear??'2025')}</p><Link className="button secondary" to={`/new-cars/${slug}`}>View details</Link></div>
+          <div className="card-body"><span>{brand?.name??'Original brand'}{model.isElectric === true?' · Electric':''}</span><h2>{name}</h2><p>{category}</p><strong>{priceText}</strong>{model.priceNote != null?<small>{String(model.priceNote)}</small>:null}<Link className="button secondary" to={`/new-cars/${slug}`}>View details</Link></div>
         </article>;
       })}</div>}
   </section>;
@@ -295,7 +298,7 @@ function NewCarDetailPage(){
   if(!model)return <section className="catalog-page"><LoadingState text="Loading model..."/></section>;
   const brand=model.brand as {name:string}|undefined;
   return <section className="catalog-page">
-    <div className="detail-heading"><div><span className="eyebrow">New car</span><h1>{brand?.name} {String(model.name)}</h1><p>{String(model.bodyType)} · Launch year {String(model.launchYear)}</p></div><div className="detail-image"><Car size={72}/><span>Image coming soon</span></div></div>
+    <div className="detail-heading"><div><span className="eyebrow">New car</span><h1>{brand?.name} {String(model.name)}</h1><p>{String(model.category)} · {String(model.bodyType)}{model.isElectric === true?' · Electric':''}</p>{Number(model.indicativeStartPrice)>0&&<h2>Starts at ₹{Number(model.indicativeStartPrice).toLocaleString('en-IN')}{model.priceIsApprox === true?' (approx.)':''}</h2>}{model.priceNote != null&&<p>{String(model.priceNote)}</p>}</div><div className="detail-image"><Car size={72}/><span>Image coming soon</span></div></div>
     <h2>Available variants</h2>
     {variants.length===0?<EmptyState title="No variants" text="No variants are available for this model."/>:<div className="table-card"><table><thead><tr><th>Variant</th><th>Price</th><th>Fuel</th><th>Transmission</th><th>Mileage</th><th>Seating</th></tr></thead><tbody>{variants.map(v=><tr key={String(v.id)}><td>{String(v.name)}</td><td>₹{Number(v.exShowroomPrice).toLocaleString('en-IN')}</td><td>{String(v.fuelType)}</td><td>{String(v.transmission)}</td><td>{String(v.mileageKmpl)} kmpl</td><td>{String(v.seating)}</td></tr>)}</tbody></table></div>}
   </section>;
