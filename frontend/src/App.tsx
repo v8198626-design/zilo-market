@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, BadgeCheck, Gauge, ShieldCheck, Store, UserRound } from 'lucide-react';
-import { authApi, marketplaceApi, type User } from './api';
+import { authApi, marketplaceApi, type CatalogVariant, type User } from './api';
 import { useAuth } from './useAuth';
 import { Layout } from './components/Layout';
 import { ProtectedRoute } from './components/RouteGuards';
@@ -248,13 +248,13 @@ function NewCarsPage() {
   async function load(nextBrand=brandId,nextQuery=query){
     setLoading(true);setError('');
     try{
-      const [brandData,modelData]=await Promise.all([marketplaceApi.brands(),marketplaceApi.models(nextBrand,nextQuery)]);
+      const [brandData,modelData]=await Promise.all([marketplaceApi.brands(),marketplaceApi.models(nextBrand,nextQuery,500)]);
       setBrands(brandData);setModels(modelData.content);
     }catch(caught){setError(caught instanceof Error?caught.message:'Could not load new cars');}
     finally{setLoading(false);}
   }
   useEffect(()=>{
-    Promise.all([marketplaceApi.brands(),marketplaceApi.models()])
+    Promise.all([marketplaceApi.brands(),marketplaceApi.models(undefined,undefined,500)])
       .then(([brandData,modelData])=>{
         setBrands(brandData);
         setModels(modelData.content);
@@ -291,20 +291,29 @@ function NewCarsPage() {
 }
 
 function NewCarDetailPage(){
-  const [variants,setVariants]=useState<Array<Record<string,unknown>>>([]);
+  const [variants,setVariants]=useState<CatalogVariant[]>([]);
   const [model,setModel]=useState<Record<string,unknown>|null>(null);
   const [error,setError]=useState('');
+  const [fuelFilter,setFuelFilter]=useState('');
+  const [transmissionFilter,setTransmissionFilter]=useState('');
   const slug=window.location.pathname.split('/').filter(Boolean).pop()??'';
   useEffect(()=>{Promise.all([marketplaceApi.model(slug),marketplaceApi.modelVariants(slug)]).then(([m,v])=>{setModel(m);setVariants(v);}).catch(caught=>setError(caught instanceof Error?caught.message:'Could not load model'));},[slug]);
   if(error)return <section className="catalog-page"><ErrorState message={error}/></section>;
   if(!model)return <section className="catalog-page"><LoadingState text="Loading model..."/></section>;
   const brand=model.brand as {name:string}|undefined;
+  const fuels=Array.from(new Set(variants.map(variant=>variant.fuelType))).sort();
+  const transmissions=Array.from(new Set(variants
+    .filter(variant=>!fuelFilter||variant.fuelType===fuelFilter)
+    .map(variant=>variant.transmission))).sort();
+  const filteredVariants=variants.filter(variant=>
+    (!fuelFilter||variant.fuelType===fuelFilter)&&
+    (!transmissionFilter||variant.transmission===transmissionFilter));
   return <section className="catalog-page">
     <div className="detail-heading">
       <div>
         <span className="eyebrow">New car</span>
         <h1>{brand?.name} {String(model.name)}</h1>
-        <p>{String(model.category)} · {String(model.bodyType)}{model.isElectric === true?' · Electric':''}</p>
+        <p>{String(model.category??model.bodyType??'Car')}{model.isElectric === true?' · Electric':''}</p>
         {Number(model.indicativeStartPrice)>0&&<h2>Starts at ₹{Number(model.indicativeStartPrice).toLocaleString('en-IN')}{model.priceIsApprox === true?' (approx.)':''}</h2>}
         {model.priceNote != null&&<p>{String(model.priceNote)}</p>}
       </div>
@@ -313,7 +322,11 @@ function NewCarDetailPage(){
       </div>
     </div>
     <h2>Available variants</h2>
-    {variants.length===0?<EmptyState title="No variants" text="No variants are available for this model."/>:<div className="table-card"><table><thead><tr><th>Variant</th><th>Price</th><th>Fuel</th><th>Transmission</th><th>Mileage</th><th>Seating</th></tr></thead><tbody>{variants.map(v=><tr key={String(v.id)}><td>{String(v.name)}</td><td>₹{Number(v.exShowroomPrice).toLocaleString('en-IN')}</td><td>{String(v.fuelType)}</td><td>{String(v.transmission)}</td><td>{String(v.mileageKmpl)} kmpl</td><td>{String(v.seating)}</td></tr>)}</tbody></table></div>}
+    <div className="filter-bar">
+      <label>Fuel<select aria-label="Filter by fuel" value={fuelFilter} onChange={event=>{setFuelFilter(event.target.value);setTransmissionFilter('');}}><option value="">All fuels</option>{fuels.map(fuel=><option key={fuel}>{fuel}</option>)}</select></label>
+      <label>Transmission<select aria-label="Filter by transmission" value={transmissionFilter} onChange={event=>setTransmissionFilter(event.target.value)}><option value="">All transmissions</option>{transmissions.map(transmission=><option key={transmission}>{transmission}</option>)}</select></label>
+    </div>
+    {variants.length===0?<EmptyState title="No variants" text="No variants are available for this model."/>:filteredVariants.length===0?<EmptyState title="No matching variants" text="Change the fuel or transmission filters."/>:<div className="table-card"><table><thead><tr><th>Variant</th><th>Fuel</th><th>Transmission</th><th>Engine (cc)</th><th>Power (bhp)</th><th>Power RPM</th><th>Torque (Nm)</th><th>Torque RPM</th><th>Drivetrain</th><th>Length (mm)</th><th>Width (mm)</th><th>Height (mm)</th><th>Seating</th><th>Fuel tank (L)</th><th>Price</th><th>Mileage</th></tr></thead><tbody>{filteredVariants.map(variant=><tr key={variant.id}><td>{variant.name}</td><td>{variant.fuelType}</td><td>{variant.transmission}</td><td>{variant.engineCc??'—'}</td><td>{variant.powerBhp??'—'}</td><td>{variant.powerRpm??'—'}</td><td>{variant.torqueNm??'—'}</td><td>{variant.torqueRpm??'—'}</td><td>{variant.drivetrain??'—'}</td><td>{variant.lengthMm??'—'}</td><td>{variant.widthMm??'—'}</td><td>{variant.heightMm??'—'}</td><td>{variant.seating??'—'}</td><td>{variant.fuelTankL??'—'}</td><td>{variant.exShowroomPrice==null?'—':`₹${variant.exShowroomPrice.toLocaleString('en-IN')}`}</td><td>{variant.mileageKmpl==null?'—':`${variant.mileageKmpl} kmpl`}</td></tr>)}</tbody></table></div>}
   </section>;
 }
 
@@ -467,9 +480,39 @@ function AssetsPage(){
 }
 
 function DealerInventoryPage(){
-  const [form,setForm]=useState({title:'',brand:'',modelName:'',variantName:'',city:'',manufactureYear:'2025',kilometers:'0',fuelType:'Petrol',transmission:'Manual',owners:'1',price:'',description:''});
+  const [form,setForm]=useState({title:'',brand:'',modelName:'',variantName:'',city:'',manufactureYear:'2025',kilometers:'0',fuelType:'',transmission:'',owners:'1',price:'',description:''});
   const [listingId,setListingId]=useState('');
   const [error,setError]=useState('');const [success,setSuccess]=useState('');
+  const [catalogError,setCatalogError]=useState('');
+  const [brands,setBrands]=useState<Array<{id:number;name:string;slug:string}>>([]);
+  const [models,setModels]=useState<Array<Record<string,unknown>>>([]);
+  const [variants,setVariants]=useState<CatalogVariant[]>([]);
+  const [brandId,setBrandId]=useState('');
+  const [modelSlug,setModelSlug]=useState('');
+  const [variantId,setVariantId]=useState('');
+  useEffect(()=>{
+    marketplaceApi.brands().then(setBrands).catch(caught=>setCatalogError(caught instanceof Error?caught.message:'Could not load makes'));
+  },[]);
+  useEffect(()=>{
+    if(!brandId)return;
+    let active=true;
+    marketplaceApi.models(brandId,undefined,500)
+      .then(result=>{if(active)setModels(result.content);})
+      .catch(caught=>{if(active)setCatalogError(caught instanceof Error?caught.message:'Could not load models');});
+    return ()=>{active=false;};
+  },[brandId]);
+  useEffect(()=>{
+    if(!modelSlug)return;
+    let active=true;
+    marketplaceApi.modelVariants(modelSlug)
+      .then(result=>{
+        if(!active)return;
+        setVariants(result);
+        setForm(current=>({...current,variantName:'',fuelType:result[0]?.fuelType??'',transmission:result[0]?.transmission??''}));
+      })
+      .catch(caught=>{if(active)setCatalogError(caught instanceof Error?caught.message:'Could not load variants');});
+    return ()=>{active=false;};
+  },[modelSlug]);
   async function submit(event:FormEvent){event.preventDefault();setError('');setSuccess('');
     if(!form.title.trim()||!form.brand.trim()||!form.modelName.trim()||!form.city.trim()||!form.price){setError('Title, brand, model, city, and price are required');return;}
     try{
@@ -478,9 +521,39 @@ function DealerInventoryPage(){
       setSuccess(listingId?'Used-car listing updated.':'Used-car listing published.');
     }catch(caught){setError(caught instanceof Error?caught.message:'Could not save listing');}
   }
-  return <section className="catalog-page"><div className="page-heading"><span className="eyebrow">Dealer inventory</span><h1>Add or update a used car</h1></div><form className="auth-card wide-form" onSubmit={submit}>{error&&<ErrorState message={error}/>} {success&&<div className="state-card"><strong>{success}</strong></div>}
+  const fuelOptions=Array.from(new Set(variants.map(variant=>variant.fuelType))).sort();
+  const transmissionOptions=Array.from(new Set(variants.filter(variant=>!form.fuelType||variant.fuelType===form.fuelType).map(variant=>variant.transmission))).sort();
+  const availableVariants=variants.filter(variant=>
+    (!form.fuelType||variant.fuelType===form.fuelType)&&
+    (!form.transmission||variant.transmission===form.transmission));
+  function changeBrand(nextId:string){
+    const selected=brands.find(brand=>String(brand.id)===nextId);
+    setBrandId(nextId);setModelSlug('');setVariantId('');setModels([]);setVariants([]);
+    setForm(current=>({...current,brand:selected?.name??'',modelName:'',variantName:'',fuelType:'',transmission:''}));
+  }
+  function changeModel(nextSlug:string){
+    const selected=models.find(model=>String(model.slug)===nextSlug);
+    setModelSlug(nextSlug);setVariantId('');setVariants([]);
+    setForm(current=>({...current,modelName:String(selected?.name??''),variantName:'',fuelType:'',transmission:''}));
+  }
+  function changeFuel(nextFuel:string){
+    setVariantId('');
+    setForm(current=>{
+      const transmissionsForFuel=variants.filter(variant=>variant.fuelType===nextFuel);
+      const nextTransmission=transmissionsForFuel.some(variant=>variant.transmission===current.transmission)
+        ?current.transmission:transmissionsForFuel[0]?.transmission??'';
+      return {...current,fuelType:nextFuel,transmission:nextTransmission,variantName:''};
+    });
+  }
+  function changeVariant(nextId:string){
+    const selected=variants.find(variant=>String(variant.id)===nextId);
+    setVariantId(nextId);
+    if(selected)setForm(current=>({...current,variantName:selected.name,fuelType:selected.fuelType,transmission:selected.transmission}));
+    else setForm(current=>({...current,variantName:''}));
+  }
+  return <section className="catalog-page"><div className="page-heading"><span className="eyebrow">Dealer inventory</span><h1>Add or update a used car</h1></div><form className="auth-card wide-form" onSubmit={submit}>{error&&<ErrorState message={error}/>} {catalogError&&<ErrorState message={catalogError}/>} {success&&<div className="state-card"><strong>{success}</strong></div>}
     <label>Listing ID for update<input value={listingId} onChange={e=>setListingId(e.target.value)} /></label>
-    <div className="form-grid"><label>Title<input value={form.title} onChange={e=>setForm({...form,title:e.target.value})}/></label><label>Brand<input value={form.brand} onChange={e=>setForm({...form,brand:e.target.value})}/></label><label>Model<input value={form.modelName} onChange={e=>setForm({...form,modelName:e.target.value})}/></label><label>Variant<input value={form.variantName} onChange={e=>setForm({...form,variantName:e.target.value})}/></label><label>City<input value={form.city} onChange={e=>setForm({...form,city:e.target.value})}/></label><label>Manufacture year<input type="number" value={form.manufactureYear} onChange={e=>setForm({...form,manufactureYear:e.target.value})}/></label><label>Kilometers<input type="number" value={form.kilometers} onChange={e=>setForm({...form,kilometers:e.target.value})}/></label><label>Price ₹<input type="number" value={form.price} onChange={e=>setForm({...form,price:e.target.value})}/></label><label>Fuel<select value={form.fuelType} onChange={e=>setForm({...form,fuelType:e.target.value})}><option>Petrol</option><option>Diesel</option><option>Electric</option></select></label><label>Transmission<select value={form.transmission} onChange={e=>setForm({...form,transmission:e.target.value})}><option>Manual</option><option>Automatic</option></select></label><label>Owners<input type="number" value={form.owners} onChange={e=>setForm({...form,owners:e.target.value})}/></label></div><label>Description<textarea value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></label><button className="button primary" type="submit">{listingId?'Update listing':'Publish listing'}</button></form></section>;
+    <div className="form-grid"><label>Title<input value={form.title} onChange={e=>setForm({...form,title:e.target.value})}/></label><label>Make<select required value={brandId} onChange={e=>changeBrand(e.target.value)}><option value="">Select make</option>{brands.map(brand=><option key={brand.id} value={brand.id}>{brand.name}</option>)}</select></label><label>Model<select required value={modelSlug} disabled={!brandId} onChange={e=>changeModel(e.target.value)}><option value="">Select model</option>{models.map(model=><option key={String(model.id)} value={String(model.slug)}>{String(model.name)}</option>)}</select></label><label>Variant<select value={variantId} disabled={!modelSlug||variants.length===0} onChange={e=>changeVariant(e.target.value)}><option value="">Select variant</option>{availableVariants.map(variant=><option key={variant.id} value={variant.id}>{variant.name}</option>)}</select></label><label>City<input value={form.city} onChange={e=>setForm({...form,city:e.target.value})}/></label><label>Manufacture year<input type="number" value={form.manufactureYear} onChange={e=>setForm({...form,manufactureYear:e.target.value})}/></label><label>Kilometers<input type="number" value={form.kilometers} onChange={e=>setForm({...form,kilometers:e.target.value})}/></label><label>Price ₹<input type="number" value={form.price} onChange={e=>setForm({...form,price:e.target.value})}/></label><label>Fuel<select value={form.fuelType} disabled={!modelSlug||fuelOptions.length===0} onChange={e=>changeFuel(e.target.value)}><option value="">Select fuel</option>{fuelOptions.map(fuel=><option key={fuel}>{fuel}</option>)}</select></label><label>Transmission<select value={form.transmission} disabled={!modelSlug||transmissionOptions.length===0} onChange={e=>{setVariantId('');setForm(current=>({...current,transmission:e.target.value,variantName:''}));}}><option value="">Select transmission</option>{transmissionOptions.map(transmission=><option key={transmission}>{transmission}</option>)}</select></label><label>Owners<input type="number" value={form.owners} onChange={e=>setForm({...form,owners:e.target.value})}/></label></div><label>Description<textarea value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></label><button className="button primary" type="submit">{listingId?'Update listing':'Publish listing'}</button></form></section>;
 }
 
 function WidgetsPage(){

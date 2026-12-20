@@ -11,6 +11,26 @@ export type AuthResponse = {
   user: User;
 };
 
+export type CatalogVariant = {
+  id: number;
+  name: string;
+  exShowroomPrice: number | null;
+  fuelType: string;
+  transmission: string;
+  engineCc: number | null;
+  mileageKmpl: number | null;
+  seating: number | null;
+  powerBhp: number | null;
+  powerRpm: number | null;
+  torqueNm: number | null;
+  torqueRpm: number | null;
+  drivetrain: string | null;
+  lengthMm: number | null;
+  widthMm: number | null;
+  heightMm: number | null;
+  fuelTankL: number | null;
+};
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8081';
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -45,14 +65,14 @@ export const authApi = {
 export const marketplaceApi = {
   brands: () => request<Array<{ id: number; name: string; slug: string }>>('/api/catalog/brands'),
   cities: () => request<Array<{ id: number; name: string; stateName: string }>>('/api/catalog/cities'),
-  models: (brandId?: string, q?: string) => {
-    const params = new URLSearchParams();
+  models: (brandId?: string, q?: string, size = 12) => {
+    const params = new URLSearchParams({ size: String(size) });
     if (brandId) params.set('brandId', brandId);
     if (q) params.set('q', q);
     return request<{ content: Array<Record<string, unknown>> }>(`/api/catalog/models?${params.toString()}`);
   },
   model: (slug: string) => request<Record<string, unknown>>(`/api/catalog/models/${slug}`),
-  modelVariants: (slug: string) => request<Array<Record<string, unknown>>>(`/api/catalog/models/${slug}/variants`),
+  modelVariants: (slug: string) => request<CatalogVariant[]>(`/api/catalog/models/${slug}/variants`),
   usedCars: (params = '') => request<{ content: Array<Record<string, unknown>> }>(`/api/used-cars${params}`),
   usedCar: (slug: string) => request<Record<string, unknown>>(`/api/used-cars/${slug}`),
   compare: (ids: number[]) => request<Array<Record<string, unknown>>>('/api/compare', { method: 'POST', body: JSON.stringify(ids) }),
