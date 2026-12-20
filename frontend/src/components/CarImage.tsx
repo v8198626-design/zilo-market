@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
-import { CarFront } from 'lucide-react';
-import { apiAssetUrl, marketplaceApi, type CarImageResolution } from '../api';
+import { useMemo, useState } from 'react';
+import { apiAssetUrl } from '../api';
+import { getCarImageCandidates } from '../utils/carImage.js';
 
 type CarImageProps = {
   make?: string | null;
@@ -14,23 +14,10 @@ type CarImageProps = {
   alt: string;
 };
 
-type ImageState = {
+type ImageAttempt = {
   key: string;
-  resolution: CarImageResolution;
-  excluded: string[];
+  index: number;
 };
-
-function silhouetteResolution(make: string, model: string, bodyType: string): CarImageResolution {
-  const params = new URLSearchParams({ make, model });
-  return {
-    imageUrl: `/api/catalog/silhouettes/${encodeURIComponent(bodyType.toLowerCase())}?${params.toString()}`,
-    imageSource: 'silhouette',
-    bodyType,
-    reason: 'Generated body-type silhouette.',
-    attribution: null,
-    licenseUrl: null,
-  };
-}
 
 export function CarImage({
   make,
@@ -43,73 +30,36 @@ export function CarImage({
   className = '',
   alt,
 }: CarImageProps) {
-  const key = `${slug ?? ''}:${make ?? ''}:${model ?? ''}:${year ?? ''}:${imageUrl ?? ''}`;
-  const [imageState, setImageState] = useState<ImageState | null>(null);
-  const currentState = imageState?.key === key ? imageState : null;
-  const fallback = useMemo(
-    () => silhouetteResolution(make ?? '', model ?? '', bodyType ?? 'suv'),
-    [bodyType, make, model],
+  const key = `${slug ?? ''}:${make ?? ''}:${model ?? ''}:${year ?? ''}:${imageUrl ?? ''}:${imageSource ?? ''}`;
+  const candidates = useMemo(
+    () => getCarImageCandidates(make, model, {
+      bodyType,
+      imageUrl,
+      imageSource,
+      apiKey: import.meta.env.VITE_CAR_IMAGE_KEY ?? '',
+    }),
+    [bodyType, imageSource, imageUrl, make, model],
   );
-  const resolution = currentState?.resolution ?? (
-    imageUrl
-      ? { ...fallback, imageUrl, imageSource: imageSource ?? 'local' }
-      : fallback
-  );
-  const [terminalFailure, setTerminalFailure] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState<ImageAttempt | null>(null);
+  const attemptIndex = attempt?.key === key ? attempt.index : 0;
+  const candidate = candidates[Math.min(attemptIndex, candidates.length - 1)];
+  const source = candidate.source === 'public-local' ? candidate.url : apiAssetUrl(candidate.url);
 
-  useEffect(() => {
-    let active = true;
-    if (slug && !imageUrl) {
-      void marketplaceApi.modelImage(slug).then((next) => {
-        if (active) setImageState({ key, resolution: next, excluded: [] });
-      }).catch(() => {
-        if (active) setImageState({ key, resolution: fallback, excluded: [] });
-      });
-    }
-    return () => {
-      active = false;
-    };
-  }, [fallback, imageUrl, key, slug]);
-
-  const handleImageError = async () => {
-    if (resolution.imageSource === 'silhouette') {
-      setTerminalFailure(key);
-      return;
-    }
-    const excluded = [...(currentState?.excluded ?? []), resolution.imageUrl];
-    if (slug) {
-      try {
-        const next = await marketplaceApi.modelImage(slug, excluded);
-        setImageState({ key, resolution: next, excluded });
-        return;
-      } catch {
-        setImageState({ key, resolution: fallback, excluded });
-        return;
-      }
-    }
-    setImageState({ key, resolution: fallback, excluded });
+  const handleImageError = () => {
+    setAttempt({ key, index: Math.min(attemptIndex + 1, candidates.length - 1) });
   };
-
-  if (terminalFailure === key) {
-    return (
-      <div className={`car-image-fallback ${className}`} role="img" aria-label={alt}>
-        <CarFront size={48} />
-        <span>{[make, model].filter(Boolean).join(' ') || 'Car'}</span>
-      </div>
-    );
-  }
 
   return (
     <div className="car-image-frame">
       <img
-        className={`car-image ${className}`}
-        src={apiAssetUrl(resolution.imageUrl)}
+        className={`car-image ${className} ${candidate.source === 'silhouette' ? 'car-image-silhouette' : ''}`}
+        src={source}
         alt={alt}
         loading="lazy"
         referrerPolicy="no-referrer"
-        onError={() => void handleImageError()}
+        onError={handleImageError}
       />
-      {(resolution.imageSource === 'fallback' || resolution.imageSource === 'silhouette') && (
+      {(candidate.representative || candidate.source === 'fallback' || candidate.source === 'silhouette') && (
         <span className="representative-image-label">Representative image</span>
       )}
     </div>
