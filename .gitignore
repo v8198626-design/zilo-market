@@ -4,4 +4,8 @@
 *.zip
 .env
 .env.*
+!frontend/.env.example
 *.log
+missing_real_images.csv
+tools/input/*
+!tools/input/.gitkeep

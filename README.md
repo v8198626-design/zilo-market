@@ -166,26 +166,31 @@ Packaged card photos currently include:
 | Audi A3 | [Audi Media Center image A241703](https://www.audi.com/en/images/detail/audi-a3-sportback-123814) | AUDI AG; public page grants editorial use only, so commercial use relies on the project owner's separate permission |
 | Audi A4 | [Wikimedia Commons: Audi A4 2.0 TFSI quattro](https://commons.wikimedia.org/wiki/File:Audi_A4_2.0_TFSI_quattro.jpg) | TTTNIS, CC0 1.0; attribution is not required |
 
-### Processing and importing licensed images
+### Car card images
 
-Install the image-tool dependencies, then remove a background from a licensed image:
+The frontend uses a model image URL from the catalog, then IMAGIN.studio, then a local PNG in
+`frontend/public/cars`, and finally a transparent body-type silhouette. Copy
+`frontend/.env.example` to `frontend/.env`, add your IMAGIN.studio customer key to
+`VITE_CAR_IMAGE_KEY`, and restart Vite. This key is sent to browsers; use only the customer key
+intended for client-side requests. IMAGIN.studio images must be used directly from its CDN and
+must not be downloaded or modified unless your agreement permits it.
 
-```powershell
-python -m pip install -r tools\requirements.txt
-python tools\remove_bg.py licensed-images\maruti_swift.jpg processed\maruti_swift.png
-```
+Windows background-removal usage (only for source photos whose license permits modification):
 
-Name transparent PNGs `<make>_<model>.png`, using make/model slugs with hyphens replaced by
-underscores (for example `maruti_suzuki_swift.png`). Set the same `MYSQL_*` variables above
-with write access and run:
+1. Copy licensed photos named like `maruti-suzuki-swift.jpg` into `tools\input\`.
+2. Run `python -m pip install -r tools\requirements.txt`.
+3. Run `python tools\remove_bg.py`.
+4. Transparent PNGs are written to `frontend\public\cars\maruti-suzuki-swift.png`.
+5. Existing output files are skipped so images are never overwritten accidentally.
 
-```powershell
-python tools\import_images.py processed
-```
+Run `cd frontend; npm run check:images` to count resolved sources and write the silhouette-only
+list to `missing_real_images.csv` at the repository root.
 
-Images are copied into `backend/src/main/resources/static/cars/<make-slug>/<model-slug>.png`
-and `models.image_url` is updated. Existing files/overrides are skipped unless `--overwrite`
-is explicitly passed. Keep the original license/attribution records with the source files.
+The existing database importer can separately copy licensed images into backend static assets
+and update `models.image_url`. Do not use it to ingest images from a provider that forbids
+downloading or modification. It accepts a separate image directory and skips existing image
+files and database overrides by default. Keep the license/attribution record with every source
+photo.
 
 ## Public marketplace routes
 
