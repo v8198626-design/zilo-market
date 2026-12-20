@@ -21,6 +21,8 @@ Backend:
 | `JWT_SECRET` | Development key | JWT signing secret; replace in production |
 | `JWT_EXPIRATION_MS` | `86400000` | Access-token lifetime |
 | `CORS_ALLOWED_ORIGIN` | `http://localhost:5173` | Allowed frontend origin |
+| `CAR_IMAGE_API_URL` | empty | Optional licensed-image provider endpoint |
+| `CAR_IMAGE_API_KEY` | empty | Optional provider bearer key; keep it in the environment |
 
 Frontend:
 
@@ -100,6 +102,82 @@ npm run build
 npm run lint
 npm test
 ```
+
+## Car image resolution and coverage
+
+Migration `V8__car_model_images.sql` adds the nullable `models.image_url` override; `body_type`
+already exists and is populated, so no duplicate body-type column or backfill is needed. The
+backend chooses images in this order: model override, packaged
+`static/cars/<make-slug>/<model-slug>.png`, configured licensed-image API, same-brand/body-type
+image, then a generated transparent silhouette. The frontend consumes `imageUrl` and
+`imageSource` from the catalog response and asks the image endpoint for the next source if a
+candidate fails to load. Fallbacks and silhouettes are labeled “Representative image”.
+
+The optional API contract is a GET to `CAR_IMAGE_API_URL` with `make`, `model`, and optional
+`variant` query parameters, plus `Authorization: Bearer <CAR_IMAGE_API_KEY>`. It must return
+JSON containing `imageUrl`, `licenseUrl`, and optional `attribution`; image and license URLs
+must both be HTTP(S). The resolver tries the exact model/variant, then year-tag-stripped names,
+then the model without variant. Do not configure providers that scrape CarDekho, CarWale, or
+other unlicensed sources.
+
+Administrators can inspect all models and download the real-image to-do list:
+
+```text
+GET /api/admin/car-images/audit
+GET /api/admin/car-images/missing.csv
+```
+
+The audit reports counts for `override`, `local`, `api`, `fallback`, and `silhouette`, and
+includes the number of models with no resolved image. To save the CSV and print the counts:
+
+```powershell
+$env:WHEELO_ADMIN_TOKEN="<administrator JWT>"
+python tools\audit_images.py
+Remove-Item Env:\WHEELO_ADMIN_TOKEN
+```
+
+`missing_real_images.csv` is written to the current directory and contains make, model, body
+type, years, and the fallback reason. To prepare model types for review, set read-only database
+access in `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE`, `MYSQL_USER`, and `MYSQL_PASSWORD`, then
+run `python tools\export_body_types.py`; it creates `tools\model_body_type_review.csv` with
+current types and matching CSV dimensions/seating evidence. The script does not change model
+types.
+
+### Licensed image sourcing checklist
+
+Use manufacturer press/media assets only when their published terms allow this use. For
+Wikimedia Commons, check the individual file page and retain the required author, license,
+and attribution; do not assume the whole category has one license. Stock images must include
+a license covering web display and any required derivative/transparent-background processing.
+
+| Model examples | Preferred source to check | Before importing |
+|---|---|---|
+| Maruti Suzuki Swift, Baleno | [Maruti Suzuki corporate media](https://www.marutisuzuki.com/corporate/media) | Confirm the specific press asset permits marketplace display |
+| Tata Nexon, Harrier | [Tata Motors newsroom](https://www.tatamotors.com/press-releases/) | Confirm image reuse terms and keep any required credit |
+| Hyundai Creta, i20 | [Hyundai Motor India newsroom](https://www.hyundai.com/in/en/company/newsroom) | Confirm the asset license covers commercial web use |
+| Mahindra Thar, Scorpio-N | [Mahindra newsroom](https://www.mahindra.com/news-room) | Confirm redistribution and editing terms for the chosen asset |
+| Any model without reusable press media | [Wikimedia Commons](https://commons.wikimedia.org/) file page or a licensed stock provider | Check the exact file license, attribution, and derivative/commercial-use permissions |
+
+### Processing and importing licensed images
+
+Install the image-tool dependencies, then remove a background from a licensed image:
+
+```powershell
+python -m pip install -r tools\requirements.txt
+python tools\remove_bg.py licensed-images\maruti_swift.jpg processed\maruti_swift.png
+```
+
+Name transparent PNGs `<make>_<model>.png`, using make/model slugs with hyphens replaced by
+underscores (for example `maruti_suzuki_swift.png`). Set the same `MYSQL_*` variables above
+with write access and run:
+
+```powershell
+python tools\import_images.py processed
+```
+
+Images are copied into `backend/src/main/resources/static/cars/<make-slug>/<model-slug>.png`
+and `models.image_url` is updated. Existing files/overrides are skipped unless `--overwrite`
+is explicitly passed. Keep the original license/attribution records with the source files.
 
 ## Public marketplace routes
 
