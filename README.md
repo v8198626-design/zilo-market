@@ -77,6 +77,21 @@ $env:PATH="$env:JAVA_HOME\bin;$env:PATH"
 
 Tests use H2 and execute Flyway migrations automatically.
 
+## Import car variants
+
+The importer reads `backend/src/main/resources/data/additional_car_variants.csv` on startup when the `variants` table is empty. To re-import or update rows in an existing database, enable it for that run:
+
+```powershell
+cd backend
+$env:JAVA_HOME="C:\tools\jdk21\jdk-21.0.9+10"
+$env:PATH="$env:JAVA_HOME\bin;$env:PATH"
+$env:APP_IMPORT_CARS_ENABLED="true"
+.\mvnw.cmd spring-boot:run
+Remove-Item Env:\APP_IMPORT_CARS_ENABLED
+```
+
+Rows are upserted by make, model, variant, fuel, and transmission. The importer logs read, inserted, updated, and skipped-row counts; missing numeric specifications are stored as `NULL`.
+
 ## Frontend checks
 
 ```powershell
