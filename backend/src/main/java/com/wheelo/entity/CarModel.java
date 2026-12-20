@@ -6,7 +6,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name="models")
+@Table(name="models", uniqueConstraints = @UniqueConstraint(
+    name="uq_models_brand_name",
+    columnNames={"brand_id", "name"}
+))
 public class CarModel {
     @Id @GeneratedValue(strategy=GenerationType.IDENTITY)
     private Long id;
@@ -14,8 +17,8 @@ public class CarModel {
     private Brand brand;
     @Column(nullable=false,length=120) private String name;
     @Column(nullable=false,unique=true,length=140) private String slug;
-    @Column(name="body_type",nullable=false,length=40) private String bodyType;
-    @Column(name="launch_year",nullable=false) private Integer launchYear;
+    @Column(name="body_type",length=40) private String bodyType;
+    @Column(name="launch_year") private Integer launchYear;
     @Column(name="image_status",nullable=false,length=40) private String imageStatus="COMING_SOON";
     @Column(length=80) private String category;
     @Column(name="is_electric",nullable=false) private Boolean isElectric=false;
