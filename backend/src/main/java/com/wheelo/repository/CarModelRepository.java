@@ -7,4 +7,5 @@ import java.util.Optional;
 public interface CarModelRepository extends JpaRepository<CarModel,Long>, JpaSpecificationExecutor<CarModel> {
     Optional<CarModel> findBySlug(String slug);
     List<CarModel> findByBrandId(Long brandId);
+    List<CarModel> findByBrandIdAndBodyTypeAndIdNotOrderByName(Long brandId, String bodyType, Long id);
 }

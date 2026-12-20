@@ -25,6 +25,7 @@ public class CarModel {
     @Column(name="indicative_start_price") private Long indicativeStartPrice;
     @Column(name="price_is_approx",nullable=false) private Boolean priceIsApprox=false;
     @Column(name="price_note",length=255) private String priceNote;
+    @Column(name="image_url",length=1000) private String imageUrl;
     @OneToMany(mappedBy="model") @JsonIgnore private List<Variant> variants=new ArrayList<>();
     public Long getId(){return id;} public void setId(Long id){this.id=id;}
     public Brand getBrand(){return brand;} public void setBrand(Brand brand){this.brand=brand;}
@@ -38,5 +39,6 @@ public class CarModel {
     public Long getIndicativeStartPrice(){return indicativeStartPrice;} public void setIndicativeStartPrice(Long indicativeStartPrice){this.indicativeStartPrice=indicativeStartPrice;}
     public Boolean getPriceIsApprox(){return priceIsApprox;} public void setPriceIsApprox(Boolean priceIsApprox){this.priceIsApprox=priceIsApprox;}
     public String getPriceNote(){return priceNote;} public void setPriceNote(String priceNote){this.priceNote=priceNote;}
+    public String getImageUrl(){return imageUrl;} public void setImageUrl(String imageUrl){this.imageUrl=imageUrl;}
     public List<Variant> getVariants(){return variants;} public void setVariants(List<Variant> variants){this.variants=variants;}
 }

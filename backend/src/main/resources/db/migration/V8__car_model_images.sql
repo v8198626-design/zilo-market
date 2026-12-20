@@ -1,0 +1,1 @@
+ALTER TABLE models ADD COLUMN image_url VARCHAR(1000) NULL;

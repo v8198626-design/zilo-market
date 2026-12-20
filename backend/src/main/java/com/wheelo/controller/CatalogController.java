@@ -10,6 +10,8 @@ import com.wheelo.repository.CarModelRepository;
 import com.wheelo.repository.CityRepository;
 import com.wheelo.repository.UsedCarRepository;
 import com.wheelo.repository.VariantRepository;
+import com.wheelo.service.CarImageResolver;
+import com.wheelo.service.CarImageResolver.CarImageResolution;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,6 +22,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.List;
 
 @RestController
@@ -30,15 +34,17 @@ public class CatalogController {
     private final CarModelRepository modelRepository;
     private final VariantRepository variantRepository;
     private final UsedCarRepository usedCarRepository;
+    private final CarImageResolver carImageResolver;
 
     public CatalogController(BrandRepository brandRepository, CityRepository cityRepository,
                              CarModelRepository modelRepository, VariantRepository variantRepository,
-                             UsedCarRepository usedCarRepository) {
+                             UsedCarRepository usedCarRepository, CarImageResolver carImageResolver) {
         this.brandRepository=brandRepository;
         this.cityRepository=cityRepository;
         this.modelRepository=modelRepository;
         this.variantRepository=variantRepository;
         this.usedCarRepository=usedCarRepository;
+        this.carImageResolver=carImageResolver;
     }
 
     @GetMapping("/catalog/brands")
@@ -48,7 +54,7 @@ public class CatalogController {
     public List<City> cities(){return cityRepository.findAll(Sort.by("name")); }
 
     @GetMapping("/catalog/models")
-    public Page<CarModel> models(
+    public Page<CarModelResponse> models(
         @RequestParam(required=false) Long brandId,
         @RequestParam(required=false) String q,
         @PageableDefault(size=12,sort="name") Pageable pageable) {
@@ -57,12 +63,22 @@ public class CatalogController {
             if (brandId != null) predicates.add(criteria.equal(root.get("brand").get("id"),brandId));
             if (q != null && !q.isBlank()) predicates.add(criteria.like(criteria.lower(root.get("name")), "%"+q.toLowerCase()+"%"));
             return predicates.isEmpty() ? criteria.conjunction() : criteria.and(predicates.toArray(Predicate[]::new));
-        }, pageable);
+        }, pageable).map(this::modelResponse);
     }
 
     @GetMapping("/catalog/models/{slug}")
-    public CarModel model(@PathVariable String slug){
-        return modelRepository.findBySlug(slug).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Model not found"));
+    public CarModelResponse model(@PathVariable String slug){
+        return modelResponse(findModel(slug));
+    }
+
+    @GetMapping("/catalog/models/{slug}/image")
+    public CarImageResolution modelImage(
+        @PathVariable String slug,
+        @RequestParam(required=false) List<String> exclude,
+        @RequestParam(required=false) String variant
+    ) {
+        return carImageResolver.resolve(findModel(slug),
+            exclude == null ? Set.of() : new LinkedHashSet<>(exclude), variant);
     }
 
     @GetMapping("/catalog/models/{slug}/variants")
@@ -75,6 +91,41 @@ public class CatalogController {
     public Variant variant(@PathVariable Long id){
         return variantRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Variant not found"));
     }
+
+    private CarModel findModel(String slug) {
+        return modelRepository.findBySlug(slug)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Model not found"));
+    }
+
+    private CarModelResponse modelResponse(CarModel model) {
+        CarImageResolution image = carImageResolver.resolve(model);
+        return new CarModelResponse(
+            model.getId(), model.getBrand(), model.getName(), model.getSlug(), model.getBodyType(),
+            model.getLaunchYear(), model.getImageStatus(), model.getCategory(), model.getIsElectric(),
+            model.getIndicativeStartPrice(), model.getPriceIsApprox(), model.getPriceNote(),
+            image.imageUrl(), image.imageSource(), image.attribution(), image.licenseUrl(), image.reason()
+        );
+    }
+
+    public record CarModelResponse(
+        Long id,
+        Brand brand,
+        String name,
+        String slug,
+        String bodyType,
+        Integer launchYear,
+        String imageStatus,
+        String category,
+        Boolean isElectric,
+        Long indicativeStartPrice,
+        Boolean priceIsApprox,
+        String priceNote,
+        String imageUrl,
+        String imageSource,
+        String imageAttribution,
+        String imageLicenseUrl,
+        String imageReason
+    ) {}
 
     @PostMapping("/compare")
     public List<Variant> compare(@RequestBody List<Long> ids){
