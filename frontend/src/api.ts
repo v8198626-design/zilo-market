@@ -33,6 +33,19 @@ export type CatalogVariant = {
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8081';
 
+export type CarImageResolution = {
+  imageUrl: string;
+  imageSource: string;
+  bodyType: string;
+  reason: string | null;
+  attribution: string | null;
+  licenseUrl: string | null;
+};
+
+export function apiAssetUrl(path: string) {
+  return /^https?:\/\//i.test(path) ? path : new URL(path, API_BASE).toString();
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = localStorage.getItem('wheelo_token');
   const headers = new Headers(options.headers);
@@ -70,6 +83,14 @@ export const marketplaceApi = {
     if (brandId) params.set('brandId', brandId);
     if (q) params.set('q', q);
     return request<{ content: Array<Record<string, unknown>> }>(`/api/catalog/models?${params.toString()}`);
+  },
+  modelImage: (slug: string, exclude: string[] = [], variant?: string) => {
+    const params = new URLSearchParams();
+    exclude.forEach((url) => params.append('exclude', url));
+    if (variant) params.set('variant', variant);
+    const encodedParams = params.toString();
+    const query = encodedParams ? `?${encodedParams}` : '';
+    return request<CarImageResolution>(`/api/catalog/models/${encodeURIComponent(slug)}/image${query}`);
   },
   model: (slug: string) => request<Record<string, unknown>>(`/api/catalog/models/${slug}`),
   modelVariants: (slug: string) => request<CatalogVariant[]>(`/api/catalog/models/${slug}/variants`),

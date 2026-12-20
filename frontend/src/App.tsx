@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowRight, BadgeCheck, Gauge, ShieldCheck, Store, UserRound } from 'lucide-react';
 import { authApi, marketplaceApi, type CatalogVariant, type User } from './api';
 import { useAuth } from './useAuth';
@@ -282,7 +282,16 @@ function NewCarsPage() {
         const category=String(model.category??model.bodyType??'Passenger car');
         return <article className="car-card" key={String(model.id)}>
           <div className="card-image">
-            <CarImage make={brand?.name} model={name} year={String(model.launchYear ?? '')} alt={`${brand?.name ?? ''} ${name}`} />
+            <CarImage
+              make={brand?.name}
+              model={name}
+              slug={slug}
+              year={String(model.launchYear ?? '')}
+              bodyType={String(model.bodyType ?? 'suv')}
+              imageUrl={typeof model.imageUrl === 'string' ? model.imageUrl : undefined}
+              imageSource={typeof model.imageSource === 'string' ? model.imageSource : undefined}
+              alt={`${brand?.name ?? ''} ${name}`}
+            />
           </div>
           <div className="card-body"><span>{brand?.name??'Original brand'}{model.isElectric === true?' · Electric':''}</span><h2>{name}</h2><p>{category}</p><strong>{priceText}</strong>{model.priceNote != null?<small>{String(model.priceNote)}</small>:null}<Link className="button secondary" to={`/new-cars/${slug}`}>View details</Link></div>
         </article>;
@@ -296,11 +305,16 @@ function NewCarDetailPage(){
   const [error,setError]=useState('');
   const [fuelFilter,setFuelFilter]=useState('');
   const [transmissionFilter,setTransmissionFilter]=useState('');
-  const slug=window.location.pathname.split('/').filter(Boolean).pop()??'';
+  const routeParams=useParams<{slug?:string;model?:string}>();
+  const slug=routeParams.model??routeParams.slug??'';
   useEffect(()=>{Promise.all([marketplaceApi.model(slug),marketplaceApi.modelVariants(slug)]).then(([m,v])=>{setModel(m);setVariants(v);}).catch(caught=>setError(caught instanceof Error?caught.message:'Could not load model'));},[slug]);
   if(error)return <section className="catalog-page"><ErrorState message={error}/></section>;
   if(!model)return <section className="catalog-page"><LoadingState text="Loading model..."/></section>;
   const brand=model.brand as {name:string}|undefined;
+  const brandName=brand?.name??'Car';
+  const modelName=String(model.name??'Model');
+  const category=String(model.category??model.bodyType??'Passenger car');
+  const isElectric=model.isElectric===true;
   const fuels=Array.from(new Set(variants.map(variant=>variant.fuelType))).sort();
   const transmissions=Array.from(new Set(variants
     .filter(variant=>!fuelFilter||variant.fuelType===fuelFilter)
@@ -308,25 +322,118 @@ function NewCarDetailPage(){
   const filteredVariants=variants.filter(variant=>
     (!fuelFilter||variant.fuelType===fuelFilter)&&
     (!transmissionFilter||variant.transmission===transmissionFilter));
-  return <section className="catalog-page">
-    <div className="detail-heading">
-      <div>
-        <span className="eyebrow">New car</span>
-        <h1>{brand?.name} {String(model.name)}</h1>
-        <p>{String(model.category??model.bodyType??'Car')}{model.isElectric === true?' · Electric':''}</p>
-        {Number(model.indicativeStartPrice)>0&&<h2>Starts at ₹{Number(model.indicativeStartPrice).toLocaleString('en-IN')}{model.priceIsApprox === true?' (approx.)':''}</h2>}
-        {model.priceNote != null&&<p>{String(model.priceNote)}</p>}
+  const pricedVariants=variants.map(variant=>variant.exShowroomPrice).filter((price):price is number=>price!==null&&price>0);
+  const startingPrice=Number(model.indicativeStartPrice)>0
+    ?Number(model.indicativeStartPrice)
+    :pricedVariants.length>0?Math.min(...pricedVariants):null;
+  const maxPower=variants.reduce<number|null>((max,variant)=>variant.powerBhp===null||variant.powerBhp<=0?max:Math.max(max??0,variant.powerBhp),null);
+  const seatOptions=Array.from(new Set(variants.map(variant=>variant.seating).filter((seats):seats is number=>seats!==null))).sort((a,b)=>a-b);
+  const enquiryMessage=`I’m interested in the ${brandName} ${modelName}. Please share availability and pricing.`;
+  const specs=(variant:CatalogVariant)=>[
+    ['Fuel',variant.fuelType],
+    ['Transmission',variant.transmission],
+    ['Engine',variant.engineCc===null||variant.engineCc<=0?(isElectric?'Electric':'—'):`${variant.engineCc.toLocaleString('en-IN')} cc`],
+    ['Power',variant.powerBhp===null||variant.powerBhp<=0?'—':`${variant.powerBhp} bhp${variant.powerRpm?` @ ${variant.powerRpm.toLocaleString('en-IN')} rpm`:''}`],
+    ['Torque',variant.torqueNm===null||variant.torqueNm<=0?'—':`${variant.torqueNm} Nm${variant.torqueRpm?` @ ${variant.torqueRpm.toLocaleString('en-IN')} rpm`:''}`],
+    ['Drivetrain',variant.drivetrain??'—'],
+    ['Dimensions',variant.lengthMm&&variant.widthMm&&variant.heightMm?`${variant.lengthMm} × ${variant.widthMm} × ${variant.heightMm} mm`:'—'],
+    ['Seating',variant.seating===null?'—':`${variant.seating} seats`],
+    ['Fuel tank',variant.fuelTankL===null||variant.fuelTankL<=0?'—':`${variant.fuelTankL} L`],
+    ['Mileage',variant.mileageKmpl===null||variant.mileageKmpl<=0?'—':`${variant.mileageKmpl} kmpl`],
+  ] as const;
+  return <section className="catalog-page car-detail-page">
+    <nav className="detail-breadcrumbs" aria-label="Breadcrumb">
+      <Link to="/new-cars">New cars</Link><span aria-hidden="true">/</span><span>{brandName}</span><span aria-hidden="true">/</span><span>{modelName}</span>
+    </nav>
+    <div className="car-detail-hero">
+      <div className="detail-gallery">
+        <div className="detail-image">
+          <CarImage
+            make={brandName}
+            model={modelName}
+            slug={slug}
+            year={String(model.launchYear ?? '')}
+            bodyType={String(model.bodyType ?? 'suv')}
+            imageUrl={typeof model.imageUrl === 'string' ? model.imageUrl : undefined}
+            imageSource={typeof model.imageSource === 'string' ? model.imageSource : undefined}
+            alt={`${brandName} ${modelName}`}
+          />
+        </div>
       </div>
-      <div className="detail-image">
-        <CarImage make={brand?.name} model={String(model.name)} year={String(model.launchYear ?? '')} alt={`${brand?.name ?? ''} ${String(model.name)}`} />
+      <div className="detail-summary">
+        <span className="eyebrow">New car overview</span>
+        <h1>{brandName} {modelName}</h1>
+        <div className="detail-tags"><span>{category}</span>{isElectric&&<span>Electric</span>}{model.launchYear!=null&&<span>{String(model.launchYear)} model</span>}</div>
+        <p className="detail-description">
+          Explore {brandName} {modelName} variants, available powertrains, and specifications.
+          {model.priceNote!=null?` ${String(model.priceNote)}`:''}
+        </p>
+        <div className="detail-price-panel">
+          <span>Ex-showroom price</span>
+          {startingPrice===null
+            ?<strong>Price availability dependent</strong>
+            :<strong>Starts at ₹{startingPrice.toLocaleString('en-IN')}{model.priceIsApprox===true?' (approx.)':''}</strong>}
+          <small>Final on-road price may vary by city, taxes, and selected variant.</small>
+        </div>
+        <div className="detail-actions">
+          <Link className="button primary" to="/enquiry" state={{message:enquiryMessage}}>Request price details</Link>
+          <a className="button secondary" href="#variants">Explore variants</a>
+        </div>
       </div>
     </div>
-    <h2>Available variants</h2>
-    <div className="filter-bar">
-      <label>Fuel<select aria-label="Filter by fuel" value={fuelFilter} onChange={event=>{setFuelFilter(event.target.value);setTransmissionFilter('');}}><option value="">All fuels</option>{fuels.map(fuel=><option key={fuel}>{fuel}</option>)}</select></label>
-      <label>Transmission<select aria-label="Filter by transmission" value={transmissionFilter} onChange={event=>setTransmissionFilter(event.target.value)}><option value="">All transmissions</option>{transmissions.map(transmission=><option key={transmission}>{transmission}</option>)}</select></label>
+
+    <div className="detail-content-grid">
+      <section className="quick-insights" aria-labelledby="insights-heading">
+        <div className="detail-section-heading">
+          <div><span className="eyebrow">At a glance</span><h2 id="insights-heading">{brandName} {modelName} quick insights</h2></div>
+          <BadgeCheck aria-hidden="true"/>
+        </div>
+        <div className="insight-grid">
+          <article><span>Available variants</span><strong>{variants.length||'—'}</strong><small>Listed in this catalog</small></article>
+          <article><span>Fuel options</span><strong>{fuels.length?fuels.join(' · '):'—'}</strong><small>Based on listed variants</small></article>
+          <article><span>Transmission</span><strong>{transmissions.length?transmissions.join(' · '):'—'}</strong><small>Available configurations</small></article>
+          <article><span>Power</span><strong>{maxPower===null?'—':`Up to ${maxPower} bhp`}</strong><small>For variants with power data</small></article>
+        </div>
+        {seatOptions.length>0&&<p className="insight-note">Seating options: {seatOptions.map(seats=>`${seats} seats`).join(' · ')}</p>}
+      </section>
+      <aside className="emi-promo">
+        <span className="eyebrow">Plan your purchase</span>
+        <h2>Estimate your monthly EMI</h2>
+        <p>Use the EMI calculator to explore a monthly payment estimate for your budget.</p>
+        <Link className="button secondary" to="/emi-calculator">Open EMI calculator <ArrowRight size={16}/></Link>
+      </aside>
     </div>
-    {variants.length===0?<EmptyState title="No variants" text="No variants are available for this model."/>:filteredVariants.length===0?<EmptyState title="No matching variants" text="Change the fuel or transmission filters."/>:<div className="table-card"><table><thead><tr><th>Variant</th><th>Fuel</th><th>Transmission</th><th>Engine (cc)</th><th>Power (bhp)</th><th>Power RPM</th><th>Torque (Nm)</th><th>Torque RPM</th><th>Drivetrain</th><th>Length (mm)</th><th>Width (mm)</th><th>Height (mm)</th><th>Seating</th><th>Fuel tank (L)</th><th>Price</th><th>Mileage</th></tr></thead><tbody>{filteredVariants.map(variant=><tr key={variant.id}><td>{variant.name}</td><td>{variant.fuelType}</td><td>{variant.transmission}</td><td>{variant.engineCc??'—'}</td><td>{variant.powerBhp??'—'}</td><td>{variant.powerRpm??'—'}</td><td>{variant.torqueNm??'—'}</td><td>{variant.torqueRpm??'—'}</td><td>{variant.drivetrain??'—'}</td><td>{variant.lengthMm??'—'}</td><td>{variant.widthMm??'—'}</td><td>{variant.heightMm??'—'}</td><td>{variant.seating??'—'}</td><td>{variant.fuelTankL??'—'}</td><td>{variant.exShowroomPrice==null?'—':`₹${variant.exShowroomPrice.toLocaleString('en-IN')}`}</td><td>{variant.mileageKmpl==null?'—':`${variant.mileageKmpl} kmpl`}</td></tr>)}</tbody></table></div>}
+
+    <section className="variant-section" id="variants" aria-labelledby="variants-heading">
+      <div className="detail-section-heading">
+        <div><span className="eyebrow">Prices and specifications</span><h2 id="variants-heading">Variants and prices</h2></div>
+        <span className="variant-count">{filteredVariants.length} of {variants.length} variants</span>
+      </div>
+      <div className="variant-filters">
+        <div className="fuel-tabs" aria-label="Filter by fuel">
+          <button type="button" aria-pressed={!fuelFilter} onClick={()=>{setFuelFilter('');setTransmissionFilter('');}}>All</button>
+          {fuels.map(fuel=><button type="button" aria-pressed={fuelFilter===fuel} key={fuel} onClick={()=>{setFuelFilter(fuel);setTransmissionFilter('');}}>{fuel}</button>)}
+        </div>
+        <div className="transmission-tabs" aria-label="Filter by transmission">
+          <button type="button" aria-pressed={!transmissionFilter} onClick={()=>setTransmissionFilter('')}>All transmissions</button>
+          {transmissions.map(transmission=><button type="button" aria-pressed={transmissionFilter===transmission} key={transmission} onClick={()=>setTransmissionFilter(transmission)}>{transmission}</button>)}
+        </div>
+      </div>
+      {variants.length===0
+        ?<EmptyState title="No variants" text="No variants are available for this model."/>
+        :filteredVariants.length===0
+          ?<EmptyState title="No matching variants" text="Change the fuel or transmission filters."/>
+          :<div className="variant-list">{filteredVariants.map(variant=><article className="variant-row" key={variant.id}>
+            <div className="variant-main">
+              <div><h3>{variant.name}</h3><p>{variant.fuelType} · {variant.transmission}{variant.engineCc===null||variant.engineCc<=0?'':` · ${variant.engineCc.toLocaleString('en-IN')} cc`}{variant.mileageKmpl===null||variant.mileageKmpl<=0?'':` · ${variant.mileageKmpl} kmpl`}</p></div>
+              <div className="variant-price"><span>Ex-showroom</span><strong>{variant.exShowroomPrice===null?'Price unavailable':`₹${variant.exShowroomPrice.toLocaleString('en-IN')}`}</strong></div>
+            </div>
+            <details className="variant-details">
+              <summary>View full specifications</summary>
+              <dl>{specs(variant).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+            </details>
+          </article>)}</div>}
+    </section>
   </section>;
 }
 
@@ -412,7 +519,9 @@ function EmiPage(){
 }
 
 function LeadPage(){
-  const [form,setForm]=useState({fullName:'',email:'',phone:'',city:'',message:''});
+  const location=useLocation();
+  const initialMessage=(location.state as {message?:unknown}|null)?.message;
+  const [form,setForm]=useState({fullName:'',email:'',phone:'',city:'',message:typeof initialMessage==='string'?initialMessage:''});
   const [success,setSuccess]=useState('');const [error,setError]=useState('');const [loading,setLoading]=useState(false);
   async function submit(event:FormEvent){event.preventDefault();setError('');setSuccess('');if(!form.fullName.trim()||!form.phone.trim()){setError('Name and phone are required');return;}setLoading(true);try{await marketplaceApi.generalLead(form);setSuccess('Your enquiry has been submitted.');setForm({fullName:'',email:'',phone:'',city:'',message:''});}catch(caught){setError(caught instanceof Error?caught.message:'Could not submit enquiry');}finally{setLoading(false);}}
   return <section className="auth-page"><form className="auth-card" onSubmit={submit}>{success&&<div className="state-card"><strong>{success}</strong></div>}{error&&<ErrorState message={error}/>}<span className="eyebrow">Sales enquiry</span><h1>Talk to an expert</h1><label>Full name<input value={form.fullName} onChange={e=>setForm({...form,fullName:e.target.value})}/></label><label>Email<input type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label><label>Phone<input type="tel" value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></label><label>City<input value={form.city} onChange={e=>setForm({...form,city:e.target.value})}/></label><label>Message<textarea value={form.message} onChange={e=>setForm({...form,message:e.target.value})}/></label><button className="button primary" type="submit" disabled={loading}>{loading?'Submitting...':'Submit enquiry'}</button></form></section>;

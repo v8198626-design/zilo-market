@@ -1,117 +1,117 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CarFront } from 'lucide-react';
+import { apiAssetUrl, marketplaceApi, type CarImageResolution } from '../api';
 
 type CarImageProps = {
   make?: string | null;
   model?: string | null;
+  slug?: string;
   year?: number | string | null;
+  bodyType?: string | null;
+  imageUrl?: string | null;
+  imageSource?: string | null;
   className?: string;
   alt: string;
 };
 
-export function CarImage({ make, model, year, className = '', alt }: CarImageProps) {
-  const [failed, setFailed] = useState(false);
-  const [source, setSource] = useState<string | null>(null);
+type ImageState = {
+  key: string;
+  resolution: CarImageResolution;
+  excluded: string[];
+};
+
+function silhouetteResolution(make: string, model: string, bodyType: string): CarImageResolution {
+  const params = new URLSearchParams({ make, model });
+  return {
+    imageUrl: `/api/catalog/silhouettes/${encodeURIComponent(bodyType.toLowerCase())}?${params.toString()}`,
+    imageSource: 'silhouette',
+    bodyType,
+    reason: 'Generated body-type silhouette.',
+    attribution: null,
+    licenseUrl: null,
+  };
+}
+
+export function CarImage({
+  make,
+  model,
+  slug,
+  year,
+  bodyType,
+  imageUrl,
+  imageSource,
+  className = '',
+  alt,
+}: CarImageProps) {
+  const key = `${slug ?? ''}:${make ?? ''}:${model ?? ''}:${year ?? ''}:${imageUrl ?? ''}`;
+  const [imageState, setImageState] = useState<ImageState | null>(null);
+  const currentState = imageState?.key === key ? imageState : null;
+  const fallback = useMemo(
+    () => silhouetteResolution(make ?? '', model ?? '', bodyType ?? 'suv'),
+    [bodyType, make, model],
+  );
+  const resolution = currentState?.resolution ?? (
+    imageUrl
+      ? { ...fallback, imageUrl, imageSource: imageSource ?? 'local' }
+      : fallback
+  );
+  const [terminalFailure, setTerminalFailure] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-
-    const lookup = async () => {
-      if (!make || !model) {
-        setFailed(true);
-        return;
-      }
-
-      const query = `${make} ${model}`;
-      const buildSearchParams = (search: string) => new URLSearchParams({
-        action: 'query',
-        generator: 'search',
-        gsrsearch: search,
-        gsrnamespace: '6',
-        gsrlimit: '20',
-        prop: 'imageinfo',
-        iiprop: 'url',
-        iiurlwidth: '800',
-        iiurlheight: '520',
-        format: 'json',
-        origin: '*',
+    if (slug && !imageUrl) {
+      void marketplaceApi.modelImage(slug).then((next) => {
+        if (active) setImageState({ key, resolution: next, excluded: [] });
+      }).catch(() => {
+        if (active) setImageState({ key, resolution: fallback, excluded: [] });
       });
-
-      try {
-        const response = await fetch(`https://commons.wikimedia.org/w/api.php?${buildSearchParams(query).toString()}`);
-        if (!response.ok) throw new Error('Image search failed');
-        const data = await response.json();
-        const pages = data?.query?.pages ? Object.values(data.query.pages) as Array<{
-          title?: string;
-          imageinfo?: Array<{ thumburl?: string; url?: string }>;
-        }> : [];
-
-        const normalizedModel = model.toLowerCase().replace(/[^a-z0-9]/g, '');
-        const outdoorTerms = [
-          'road', 'street', 'outdoor', 'parking', 'driving', 'drive', 'race',
-          'rally', 'track', 'highway', 'tarmac', 'offroad', 'snow', 'motorway',
-        ];
-        const showroomTerms = [
-          'showroom', 'studio', 'museum', 'exhibition', 'salon', 'static',
-          'press', 'car show', 'auto show', 'dealership',
-        ];
-
-        const candidates = pages.filter((page) => {
-          const title = (page.title ?? '').toLowerCase();
-          const normalizedTitle = title.replace(/[^a-z0-9]/g, '');
-          const matchesModel = normalizedTitle.includes(normalizedModel);
-          const matchesMake = title.includes(make.toLowerCase());
-          const isOutdoor = outdoorTerms.some((term) => title.includes(term));
-          return matchesModel && matchesMake && !isOutdoor;
-        });
-
-        const selected =
-          candidates.find((page) => showroomTerms.some((term) => (page.title ?? '').toLowerCase().includes(term))) ??
-          candidates[0];
-        const imageUrl = selected?.imageinfo?.[0]?.thumburl ?? selected?.imageinfo?.[0]?.url;
-
-        if (active) {
-          if (imageUrl) setSource(imageUrl);
-          else setFailed(true);
-        }
-      } catch {
-        if (active) setFailed(true);
-      }
-    };
-
-    void lookup();
+    }
     return () => {
       active = false;
     };
-  }, [make, model, year]);
+  }, [fallback, imageUrl, key, slug]);
 
-  if (!source && !failed) {
-    return (
-      <div className={`car-image-fallback ${className}`} role="img" aria-label={alt}>
-        <span className="image-loading">Loading image...</span>
-      </div>
-    );
-  }
+  const handleImageError = async () => {
+    if (resolution.imageSource === 'silhouette') {
+      setTerminalFailure(key);
+      return;
+    }
+    const excluded = [...(currentState?.excluded ?? []), resolution.imageUrl];
+    if (slug) {
+      try {
+        const next = await marketplaceApi.modelImage(slug, excluded);
+        setImageState({ key, resolution: next, excluded });
+        return;
+      } catch {
+        setImageState({ key, resolution: fallback, excluded });
+        return;
+      }
+    }
+    setImageState({ key, resolution: fallback, excluded });
+  };
 
-  if (failed) {
+  if (terminalFailure === key) {
     return (
       <div className={`car-image-fallback ${className}`} role="img" aria-label={alt}>
         <CarFront size={48} />
-        <span>Image coming soon</span>
+        <span>{[make, model].filter(Boolean).join(' ') || 'Car'}</span>
       </div>
     );
   }
 
-  if (!source) return null;
-
   return (
-    <img
-      className={`car-image ${className}`}
-      src={source}
-      alt={alt}
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-    />
+    <div className="car-image-frame">
+      <img
+        className={`car-image ${className}`}
+        src={apiAssetUrl(resolution.imageUrl)}
+        alt={alt}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => void handleImageError()}
+      />
+      {(resolution.imageSource === 'fallback' || resolution.imageSource === 'silhouette') && (
+        <span className="representative-image-label">Representative image</span>
+      )}
+    </div>
   );
 }
