@@ -174,9 +174,14 @@ public class CarImageResolver {
     private String localImageUrl(CarModel model) {
         String makeSlug = safeSlug(model.getBrand().getSlug());
         String modelSlug = safeSlug(model.getSlug());
-        String resourcePath = "classpath:static/cars/" + makeSlug + "/" + modelSlug + ".png";
-        Resource image = resourceLoader.getResource(resourcePath);
-        return image.exists() ? "/cars/" + makeSlug + "/" + modelSlug + ".png" : null;
+        for (String extension : List.of(".png", ".webp", ".jpg", ".jpeg")) {
+            String imageUrl = "/cars/" + makeSlug + "/" + modelSlug + extension;
+            Resource image = resourceLoader.getResource("classpath:static" + imageUrl);
+            if (image.exists()) {
+                return imageUrl;
+            }
+        }
+        return null;
     }
 
     private static String safeSlug(String value) {

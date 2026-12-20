@@ -108,8 +108,8 @@ npm test
 Migration `V8__car_model_images.sql` adds the nullable `models.image_url` override; `body_type`
 already exists and is populated, so no duplicate body-type column or backfill is needed. The
 backend chooses images in this order: model override, packaged
-`static/cars/<make-slug>/<model-slug>.png`, configured licensed-image API, same-brand/body-type
-image, then a generated transparent silhouette. The frontend consumes `imageUrl` and
+`static/cars/<make-slug>/<model-slug>` image (`.png`, `.webp`, `.jpg`, or `.jpeg`), configured
+licensed-image API, same-brand/body-type image, then a generated transparent silhouette. The frontend consumes `imageUrl` and
 `imageSource` from the catalog response and asks the image endpoint for the next source if a
 candidate fails to load. Fallbacks and silhouettes are labeled “Representative image”.
 
@@ -157,6 +157,14 @@ a license covering web display and any required derivative/transparent-backgroun
 | Hyundai Creta, i20 | [Hyundai Motor India newsroom](https://www.hyundai.com/in/en/company/newsroom) | Confirm the asset license covers commercial web use |
 | Mahindra Thar, Scorpio-N | [Mahindra newsroom](https://www.mahindra.com/news-room) | Confirm redistribution and editing terms for the chosen asset |
 | Any model without reusable press media | [Wikimedia Commons](https://commons.wikimedia.org/) file page or a licensed stock provider | Check the exact file license, attribution, and derivative/commercial-use permissions |
+
+Packaged card photos currently include:
+
+| Model | Source | Rights and attribution |
+|---|---|---|
+| Porsche 911 | [Porsche 911 press kit](https://newsroom.porsche.com/en/press-kits/911/Highlights.html) | Official Porsche media; commercial use relies on the project owner's confirmed permission |
+| Audi A3 | [Audi Media Center image A241703](https://www.audi.com/en/images/detail/audi-a3-sportback-123814) | AUDI AG; public page grants editorial use only, so commercial use relies on the project owner's separate permission |
+| Audi A4 | [Wikimedia Commons: Audi A4 2.0 TFSI quattro](https://commons.wikimedia.org/wiki/File:Audi_A4_2.0_TFSI_quattro.jpg) | TTTNIS, CC0 1.0; attribution is not required |
 
 ### Processing and importing licensed images
 

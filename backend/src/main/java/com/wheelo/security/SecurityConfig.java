@@ -47,6 +47,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.DELETE, "/api/used-cars/**").hasAnyRole("DEALER", "ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/catalog/**", "/api/used-cars/**",
                     "/api/plans", "/api/ai/**", "/api/assets/**", "/api/integrations/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/cars/**").permitAll()
                 .requestMatchers(
                     "/api/catalog/brands", "/api/catalog/cities", "/api/catalog/models",
                     "/api/catalog/models/**", "/api/catalog/variants/**",

@@ -10,6 +10,9 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -35,13 +38,37 @@ class CarImageAuditTests {
         assertTrue(audit.path("modelCount").asInt() > 0);
         assertEquals(0, audit.path("modelsWithoutImage").asInt());
         assertEquals(audit.path("modelCount").asInt(), audit.path("models").size());
+        Map<String, String> packagedImages = new HashMap<>(Map.of(
+            "Porsche:911", "/cars/porsche/911.jpg",
+            "Audi:A3", "/cars/audi/a3.jpg",
+            "Audi:A4", "/cars/audi/a4.jpg"
+        ));
         for (JsonNode model : audit.path("models")) {
             assertFalse(model.path("imageUrl").asText().isBlank());
+            String modelKey = model.path("make").asText() + ":" + model.path("model").asText();
+            if (packagedImages.containsKey(modelKey)) {
+                assertEquals("local", model.path("imageSource").asText());
+                assertEquals(packagedImages.remove(modelKey), model.path("imageUrl").asText());
+            }
         }
+        assertTrue(packagedImages.isEmpty(), "Each packaged image must match a catalog model");
         long resolvedCount = 0;
         var counts = audit.path("counts").fields();
         while (counts.hasNext()) resolvedCount += counts.next().getValue().asLong();
         assertEquals(audit.path("modelCount").asLong(), resolvedCount);
+    }
+
+    @Test
+    void packagedCarImagesAreServedAsJpeg() throws Exception {
+        for (String path : new String[] {
+            "/cars/porsche/911.jpg",
+            "/cars/audi/a3.jpg",
+            "/cars/audi/a4.jpg"
+        }) {
+            mockMvc.perform(get(path))
+                .andExpect(status().isOk())
+                .andExpect(result -> assertEquals("image/jpeg", result.getResponse().getContentType()));
+        }
     }
 
     @Test
