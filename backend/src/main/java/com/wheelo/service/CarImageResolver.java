@@ -35,7 +35,6 @@ public class CarImageResolver {
     public CarImageResolver(
         CarModelRepository modelRepository,
         ResourceLoader resourceLoader,
-        RestClient.Builder restClientBuilder,
         @Value("${app.car-images.api-url:}") String imageApiUrl,
         @Value("${app.car-images.api-key:}") String imageApiKey
     ) {
@@ -43,7 +42,7 @@ public class CarImageResolver {
         this.resourceLoader = resourceLoader;
         this.imageApiUrl = imageApiUrl.trim();
         this.imageApiKey = imageApiKey.trim();
-        this.restClient = restClientBuilder.build();
+        this.restClient = RestClient.create();
         if (this.imageApiUrl.isBlank() != this.imageApiKey.isBlank()) {
             log.warn("Car image API requires both CAR_IMAGE_API_URL and CAR_IMAGE_API_KEY; API lookup is disabled");
         }
