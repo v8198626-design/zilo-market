@@ -23,12 +23,12 @@ export function CarImage({ make, model, year, className = '', alt }: CarImagePro
       }
 
       const query = `${make} ${model}`;
-      const params = new URLSearchParams({
+      const buildSearchParams = (search: string) => new URLSearchParams({
         action: 'query',
         generator: 'search',
-        gsrsearch: query,
+        gsrsearch: search,
         gsrnamespace: '6',
-        gsrlimit: '12',
+        gsrlimit: '20',
         prop: 'imageinfo',
         iiprop: 'url',
         iiurlwidth: '800',
@@ -38,7 +38,7 @@ export function CarImage({ make, model, year, className = '', alt }: CarImagePro
       });
 
       try {
-        const response = await fetch(`https://commons.wikimedia.org/w/api.php?${params.toString()}`);
+        const response = await fetch(`https://commons.wikimedia.org/w/api.php?${buildSearchParams(query).toString()}`);
         if (!response.ok) throw new Error('Image search failed');
         const data = await response.json();
         const pages = data?.query?.pages ? Object.values(data.query.pages) as Array<{
@@ -47,14 +47,27 @@ export function CarImage({ make, model, year, className = '', alt }: CarImagePro
         }> : [];
 
         const normalizedModel = model.toLowerCase().replace(/[^a-z0-9]/g, '');
-        const exact = pages.find((page) => {
-          const title = (page.title ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
-          return title.includes(normalizedModel);
-        });
-        const selected = exact ?? pages.find((page) => {
+        const outdoorTerms = [
+          'road', 'street', 'outdoor', 'parking', 'driving', 'drive', 'race',
+          'rally', 'track', 'highway', 'tarmac', 'offroad', 'snow', 'motorway',
+        ];
+        const showroomTerms = [
+          'showroom', 'studio', 'museum', 'exhibition', 'salon', 'static',
+          'press', 'car show', 'auto show', 'dealership',
+        ];
+
+        const candidates = pages.filter((page) => {
           const title = (page.title ?? '').toLowerCase();
-          return title.includes(make.toLowerCase()) && title.includes(model.toLowerCase());
+          const normalizedTitle = title.replace(/[^a-z0-9]/g, '');
+          const matchesModel = normalizedTitle.includes(normalizedModel);
+          const matchesMake = title.includes(make.toLowerCase());
+          const isOutdoor = outdoorTerms.some((term) => title.includes(term));
+          return matchesModel && matchesMake && !isOutdoor;
         });
+
+        const selected =
+          candidates.find((page) => showroomTerms.some((term) => (page.title ?? '').toLowerCase().includes(term))) ??
+          candidates[0];
         const imageUrl = selected?.imageinfo?.[0]?.thumburl ?? selected?.imageinfo?.[0]?.url;
 
         if (active) {
@@ -73,8 +86,6 @@ export function CarImage({ make, model, year, className = '', alt }: CarImagePro
   }, [make, model, year]);
 
   if (!source && !failed) {
-    if (!source) return null;
-
     return (
       <div className={`car-image-fallback ${className}`} role="img" aria-label={alt}>
         <span className="image-loading">Loading image...</span>
