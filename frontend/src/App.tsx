@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, BadgeCheck, Car, Gauge, ShieldCheck, Store, UserRound } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Gauge, ShieldCheck, Store, UserRound } from 'lucide-react';
 import { authApi, marketplaceApi, type User } from './api';
 import { useAuth } from './useAuth';
 import { Layout } from './components/Layout';
 import { ProtectedRoute } from './components/RouteGuards';
 import { EmptyState, ErrorState, LoadingState } from './components/States';
+import { CarImage } from './components/CarImage';
 
 function HomePage() {
   return (
@@ -20,9 +21,8 @@ function HomePage() {
             <Link className="button secondary" to="/dealer/register">Register as dealer</Link>
           </div>
         </div>
-        <div className="hero-panel" role="img" aria-label="Car marketplace illustration">
-          <Car size={92} strokeWidth={1.4} />
-          <span>Image coming soon</span>
+        <div className="hero-panel">
+          <CarImage make="premium" model="car" year="2026" className="hero-car-image" alt="Premium car marketplace illustration" />
         </div>
       </section>
       <section className="feature-grid" aria-label="Marketplace features">
@@ -281,7 +281,9 @@ function NewCarsPage() {
         const priceText=Number.isFinite(indicative)&&indicative>0?`Starts at ₹${indicative.toLocaleString('en-IN')}${model.priceIsApprox?' (approx.)':''}`:'Price availability dependent';
         const category=String(model.category??model.bodyType??'Passenger car');
         return <article className="car-card" key={String(model.id)}>
-          <div className="card-image"><Car size={48}/><span>Image coming soon</span></div>
+          <div className="card-image">
+            <CarImage make={brand?.name} model={name} year={String(model.launchYear ?? '')} alt={`${brand?.name ?? ''} ${name}`} />
+          </div>
           <div className="card-body"><span>{brand?.name??'Original brand'}{model.isElectric === true?' · Electric':''}</span><h2>{name}</h2><p>{category}</p><strong>{priceText}</strong>{model.priceNote != null?<small>{String(model.priceNote)}</small>:null}<Link className="button secondary" to={`/new-cars/${slug}`}>View details</Link></div>
         </article>;
       })}</div>}
@@ -298,7 +300,18 @@ function NewCarDetailPage(){
   if(!model)return <section className="catalog-page"><LoadingState text="Loading model..."/></section>;
   const brand=model.brand as {name:string}|undefined;
   return <section className="catalog-page">
-    <div className="detail-heading"><div><span className="eyebrow">New car</span><h1>{brand?.name} {String(model.name)}</h1><p>{String(model.category)} · {String(model.bodyType)}{model.isElectric === true?' · Electric':''}</p>{Number(model.indicativeStartPrice)>0&&<h2>Starts at ₹{Number(model.indicativeStartPrice).toLocaleString('en-IN')}{model.priceIsApprox === true?' (approx.)':''}</h2>}{model.priceNote != null&&<p>{String(model.priceNote)}</p>}</div><div className="detail-image"><Car size={72}/><span>Image coming soon</span></div></div>
+    <div className="detail-heading">
+      <div>
+        <span className="eyebrow">New car</span>
+        <h1>{brand?.name} {String(model.name)}</h1>
+        <p>{String(model.category)} · {String(model.bodyType)}{model.isElectric === true?' · Electric':''}</p>
+        {Number(model.indicativeStartPrice)>0&&<h2>Starts at ₹{Number(model.indicativeStartPrice).toLocaleString('en-IN')}{model.priceIsApprox === true?' (approx.)':''}</h2>}
+        {model.priceNote != null&&<p>{String(model.priceNote)}</p>}
+      </div>
+      <div className="detail-image">
+        <CarImage make={brand?.name} model={String(model.name)} year={String(model.launchYear ?? '')} alt={`${brand?.name ?? ''} ${String(model.name)}`} />
+      </div>
+    </div>
     <h2>Available variants</h2>
     {variants.length===0?<EmptyState title="No variants" text="No variants are available for this model."/>:<div className="table-card"><table><thead><tr><th>Variant</th><th>Price</th><th>Fuel</th><th>Transmission</th><th>Mileage</th><th>Seating</th></tr></thead><tbody>{variants.map(v=><tr key={String(v.id)}><td>{String(v.name)}</td><td>₹{Number(v.exShowroomPrice).toLocaleString('en-IN')}</td><td>{String(v.fuelType)}</td><td>{String(v.transmission)}</td><td>{String(v.mileageKmpl)} kmpl</td><td>{String(v.seating)}</td></tr>)}</tbody></table></div>}
   </section>;
@@ -332,7 +345,7 @@ function UsedCarsPage(){
   },[]);
   return <section className="catalog-page"><div className="page-heading"><span className="eyebrow">Used cars</span><h1>Certified pre-owned selection</h1></div>
     <div className="filter-bar"><select aria-label="City" value={city} onChange={event=>setCity(event.target.value)}><option value="">All cities</option>{cities.map(c=><option key={c.name}>{c.name}</option>)}</select><input aria-label="Brand" value={brand} onChange={event=>setBrand(event.target.value)} /><select aria-label="Fuel" value={fuel} onChange={event=>setFuel(event.target.value)}><option value="">All fuels</option><option>Petrol</option><option>Diesel</option><option>Electric</option></select><button className="button primary" type="button" onClick={load}>Filter</button></div>
-    {loading?<LoadingState text="Loading used cars..."/>:error?<ErrorState message={error} onRetry={load}/>:cars.length===0?<EmptyState title="No listings found" text="Change filters to see more used cars."/>:<div className="car-grid">{cars.map(car=><article className="car-card" key={String(car.id)}><div className="card-image"><Car size={48}/><span>Image coming soon</span></div><div className="card-body"><span>{String(car.brand)} · {String(car.manufactureYear)}</span><h2>{String(car.title)}</h2><p>{String(car.kilometers)} km · {String(car.fuelType)} · {String(car.transmission)}</p><strong>₹{Number(car.price).toLocaleString('en-IN')}</strong><Link className="button secondary" to={`/used-cars/${String(car.slug)}`}>View listing</Link></div></article>)}</div>}
+    {loading?<LoadingState text="Loading used cars..."/>:error?<ErrorState message={error} onRetry={load}/>:cars.length===0?<EmptyState title="No listings found" text="Change filters to see more used cars."/>:<div className="car-grid">{cars.map(car=><article className="car-card" key={String(car.id)}><div className="card-image"><CarImage make={String(car.brand)} model={String(car.modelName)} year={String(car.manufactureYear ?? '')} alt={String(car.title)} /></div><div className="card-body"><span>{String(car.brand)} · {String(car.manufactureYear)}</span><h2>{String(car.title)}</h2><p>{String(car.kilometers)} km · {String(car.fuelType)} · {String(car.transmission)}</p><strong>₹{Number(car.price).toLocaleString('en-IN')}</strong><Link className="button secondary" to={`/used-cars/${String(car.slug)}`}>View listing</Link></div></article>)}</div>}
   </section>;
 }
 
@@ -341,7 +354,30 @@ function UsedCarDetailPage(){
   const [car,setCar]=useState<Record<string,unknown>|null>(null);const [error,setError]=useState('');
   useEffect(()=>{marketplaceApi.usedCar(slug).then(setCar).catch(caught=>setError(caught instanceof Error?caught.message:'Could not load listing'));},[slug]);
   if(error)return <section className="catalog-page"><ErrorState message={error}/></section>;if(!car)return <section className="catalog-page"><LoadingState text="Loading listing..."/></section>;
-  return <section className="catalog-page"><div className="detail-heading"><div><span className="eyebrow">Used car</span><h1>{String(car.title)}</h1><p>{String(car.city)} · {String(car.manufactureYear)} · {String(car.kilometers)} km</p><h2>₹{Number(car.price).toLocaleString('en-IN')}</h2></div><div className="detail-image"><Car size={72}/><span>Image coming soon</span></div></div><div className="detail-copy"><h2>Vehicle overview</h2><p>{String(car.description)}</p><div className="feature-grid compact"><article><strong>Fuel</strong><p>{String(car.fuelType)}</p></article><article><strong>Transmission</strong><p>{String(car.transmission)}</p></article><article><strong>Owners</strong><p>{String(car.owners)}</p></article></div></div></section>;
+  return (
+    <section className="catalog-page">
+      <div className="detail-heading">
+        <div>
+          <span className="eyebrow">Used car</span>
+          <h1>{String(car.title)}</h1>
+          <p>{String(car.city)} · {String(car.manufactureYear)} · {String(car.kilometers)} km</p>
+          <h2>₹{Number(car.price).toLocaleString('en-IN')}</h2>
+        </div>
+        <div className="detail-image">
+          <CarImage make={String(car.brand)} model={String(car.modelName)} year={String(car.manufactureYear ?? '')} alt={String(car.title)} />
+        </div>
+      </div>
+      <div className="detail-copy">
+        <h2>Vehicle overview</h2>
+        <p>{String(car.description)}</p>
+        <div className="feature-grid compact">
+          <article><strong>Fuel</strong><p>{String(car.fuelType)}</p></article>
+          <article><strong>Transmission</strong><p>{String(car.transmission)}</p></article>
+          <article><strong>Owners</strong><p>{String(car.owners)}</p></article>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 function ComparePage(){
