@@ -1,6 +1,13 @@
 -- This migration safely ports catalog additions that were added after V5 was applied.
 -- It is idempotent and preserves existing catalog IDs and user-generated rows.
 
+INSERT IGNORE INTO brands (name, slug) VALUES
+    ('Datsun', 'datsun'),
+    ('Fiat', 'fiat'),
+    ('Ford', 'ford'),
+    ('Jaguar', 'jaguar'),
+    ('Mitsubishi', 'mitsubishi');
+
 INSERT IGNORE INTO models (brand_id,name,slug,category,body_type,is_electric,indicative_start_price,price_is_approx,price_note,launch_year,image_status) SELECT id,'Ciaz','ciaz','Sedan','SEDAN',FALSE,850000,FALSE,NULL,2026,'COMING_SOON' FROM brands WHERE slug='maruti-suzuki';
 INSERT IGNORE INTO models (brand_id,name,slug,category,body_type,is_electric,indicative_start_price,price_is_approx,price_note,launch_year,image_status) SELECT id,'Alto 800','alto-800','Hatchback','HATCHBACK',FALSE,320000,FALSE,NULL,2026,'COMING_SOON' FROM brands WHERE slug='maruti-suzuki';
 INSERT IGNORE INTO models (brand_id,name,slug,category,body_type,is_electric,indicative_start_price,price_is_approx,price_note,launch_year,image_status) SELECT id,'Alto','alto','Hatchback','HATCHBACK',FALSE,340000,FALSE,NULL,2026,'COMING_SOON' FROM brands WHERE slug='maruti-suzuki';
